@@ -1,0 +1,12 @@
+#!/bin/bash
+body=$(curl -fsS --max-time 2 http://127.0.0.1:8081/basic_status || true)
+out=""
+case "$1" in
+  active)
+    out=$(printf '%s\n' "$body" | awk '/^Active connections:/{print $3}')
+    ;;
+  requests)
+    out=$(printf '%s\n' "$body" | awk 'NR==3{print $3}')
+    ;;
+esac
+printf '%s\n' "${out:-0}"

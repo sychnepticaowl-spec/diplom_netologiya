@@ -1,0 +1,5 @@
+$ORIGIN sychdpzabbix.ru
+$TTL 300
+www IN A 217.198.169.236
+zabbix IN A 217.198.169.236
+kibana IN A 217.198.169.236

@@ -1,0 +1,19 @@
+#!/bin/bash
+mode=${1:-}
+disk=$(lsblk -ndo NAME,TYPE | awk '$2=="disk"{print $1; exit}')
+out=""
+case "$mode" in
+  await)
+    out=$(awk -v d="$disk" '$3==d { if ($4+0==0) print 0; else printf "%.2f\n", $7/$4 }' /proc/diskstats)
+    ;;
+  queue)
+    out=$(awk -v d="$disk" '$3==d { print $12+0 }' /proc/diskstats)
+    ;;
+  errors)
+    out=$(grep -c -i 'I/O error' /var/log/syslog 2>/dev/null || true)
+    ;;
+  oom)
+    out=$(grep -c -iE 'out of memory|oom-kill' /var/log/syslog 2>/dev/null || true)
+    ;;
+esac
+printf '%s\n' "${out:-0}"

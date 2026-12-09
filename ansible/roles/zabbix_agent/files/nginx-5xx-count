@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Сколько ответов 5xx nginx записал в access.log за последние 5 минут."""
+import datetime
+import re
+from pathlib import Path
+
+path = Path("/var/log/nginx/access.log")
+if not path.exists():
+    print(0)
+    raise SystemExit
+
+cutoff = datetime.datetime.now() - datetime.timedelta(minutes=5)
+pattern = re.compile(
+    r"\[(\d{2}/[A-Za-z]{3}/\d{4}:\d{2}:\d{2}:\d{2}) [^\]]+\] "
+    r'"[^"]*" (\d{3}) '
+)
+months = {
+    name: index
+    for index, name in enumerate(
+        ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+         "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+        start=1,
+    )
+}
+
+count = 0
+text = path.read_text(errors="ignore").splitlines()[-5000:]
+for line in text:
+    match = pattern.search(line)
+    if match is None:
+        continue
+    code = int(match.group(2))
+    if code < 500 or code > 599:
+        continue
+    day, month, rest = match.group(1).split("/", 2)
+    year, clock = rest.split(":", 1)
+    hour, minute, second = clock.split(":")
+    moment = datetime.datetime(
+        int(year), months[month], int(day), int(hour), int(minute), int(second)
+    )
+    if moment >= cutoff:
+        count += 1
+
+print(count)

@@ -1,0 +1,57 @@
+- name: Docker
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - docker-compose-v2
+    state: present
+
+- name: Docker запущен
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Каталог Kibana
+  ansible.builtin.file:
+    path: /etc/kibana-diplom
+    state: directory
+    mode: "0755"
+
+- name: Compose-файл
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: /etc/kibana-diplom/docker-compose.yml
+    mode: "0644"
+
+- name: Поднять Kibana
+  ansible.builtin.shell: |
+    set -euo pipefail
+    docker ps -aq --filter name=kibana --filter status=exited | xargs -r docker rm -f
+    docker compose up -d
+  args:
+    executable: /bin/bash
+    chdir: /etc/kibana-diplom
+
+- name: Дождаться Kibana
+  ansible.builtin.uri:
+    url: http://127.0.0.1:5601/api/status
+    status_code: 200
+  register: kibana_status
+  retries: 40
+  delay: 10
+  until: kibana_status.status | default(0) == 200
+
+- name: Индексный шаблон filebeat в Discover
+  ansible.builtin.uri:
+    url: http://127.0.0.1:5601/api/data_views/data_view
+    method: POST
+    status_code: [200, 400]
+    headers:
+      kbn-xsrf: "true"
+      Content-Type: application/json
+    body_format: json
+    body:
+      data_view:
+        title: "filebeat-*"
+        name: nginx
+        timeFieldName: "@timestamp"

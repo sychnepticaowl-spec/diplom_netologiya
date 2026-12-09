@@ -1,0 +1,4 @@
+zabbix_server: zabbix.ru-central1.internal
+zabbix_admin_password: "{{ lookup('env', 'ZABBIX_ADMIN_PASSWORD') }}"
+elastic_url: http://elasticsearch.ru-central1.internal:9200
+site_dir: "{{ playbook_dir }}/../site"

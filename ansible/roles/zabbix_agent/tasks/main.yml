@@ -1,0 +1,86 @@
+- name: Пакет агента уже стоит
+  ansible.builtin.command: dpkg-query -W -f '${Status}' zabbix-agent2
+  register: zabbix_agent_pkg
+  changed_when: false
+  failed_when: false
+
+# С ВМ zabbix нет исходящего TLS до repo.zabbix.com. Пакет туда приносится
+# вручную, и повторный запуск не должен снова ходить в репозиторий.
+- name: Репозиторий Zabbix 7.0
+  ansible.builtin.shell: |
+    set -euo pipefail
+    deb=/tmp/zabbix-release.deb
+    curl -fsSL -o "$deb" \
+      https://repo.zabbix.com/zabbix/7.0/ubuntu/pool/main/z/zabbix-release/zabbix-release_latest+ubuntu22.04_all.deb
+    dpkg -i "$deb"
+  args:
+    executable: /bin/bash
+    creates: /etc/apt/sources.list.d/zabbix.list
+  when: zabbix_agent_pkg.stdout != 'install ok installed'
+
+- name: Агент
+  ansible.builtin.apt:
+    name: zabbix-agent2
+    state: present
+    update_cache: true
+  when: zabbix_agent_pkg.stdout != 'install ok installed'
+
+- name: Агенту можно читать логи
+  ansible.builtin.user:
+    name: zabbix
+    groups: adm
+    append: true
+  notify: restart zabbix agent
+
+- name: Конфиг агента
+  ansible.builtin.template:
+    src: zabbix_agent2.conf.j2
+    dest: /etc/zabbix/zabbix_agent2.conf
+    owner: root
+    group: zabbix
+    mode: "0644"
+  notify: restart zabbix agent
+
+- name: Метрики USE
+  ansible.builtin.copy:
+    src: use-metrics
+    dest: /usr/local/bin/use-metrics
+    mode: "0755"
+  notify: restart zabbix agent
+
+- name: Чтение stub_status
+  ansible.builtin.copy:
+    src: nginx-stub
+    dest: /usr/local/bin/nginx-stub
+    mode: "0755"
+  when: inventory_hostname in groups['web']
+  notify: restart zabbix agent
+
+- name: Параметры USE
+  ansible.builtin.template:
+    src: use.conf.j2
+    dest: /etc/zabbix/zabbix_agent2.d/use.conf
+    mode: "0644"
+  notify: restart zabbix agent
+
+- name: Скрипт подсчёта 5xx
+  ansible.builtin.copy:
+    src: nginx-5xx-count
+    dest: /usr/local/bin/nginx-5xx-count
+    mode: "0755"
+  when: inventory_hostname in groups['web']
+  notify: restart zabbix agent
+
+- name: Параметр nginx.http.5xx
+  ansible.builtin.template:
+    src: nginx-5xx.conf.j2
+    dest: /etc/zabbix/zabbix_agent2.d/nginx-5xx.conf
+    mode: "0644"
+  when: inventory_hostname in groups['web']
+  notify: restart zabbix agent
+
+- name: Агент запущен
+  ansible.builtin.service:
+    name: zabbix-agent2
+    state: started
+    enabled: true

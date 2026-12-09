@@ -1,0 +1,13 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.auto.tfvars
+terraform.tfvars
+key.json
+*.pem
+*.retry
+*.deb
+finish/secrets.local
+__pycache__/
+*.pyc
+.ansible/

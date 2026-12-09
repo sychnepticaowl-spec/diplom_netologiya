@@ -1,0 +1,59 @@
+---
+- name: Базовая настройка
+  hosts: all
+  roles:
+    - common
+
+- name: Сайт
+  hosts: web
+  roles:
+    - nginx
+
+- name: Elasticsearch
+  hosts: elastic
+  roles:
+    - elasticsearch
+
+- name: Kibana
+  hosts: kibana
+  roles:
+    - kibana
+
+- name: Сбор логов nginx
+  hosts: web
+  roles:
+    - role: filebeat
+      vars:
+        filebeat_logs: nginx
+
+- name: Сбор логов Elasticsearch, Kibana и Zabbix
+  hosts: logs
+  roles:
+    - role: filebeat
+      vars:
+        filebeat_logs: docker
+
+- name: Сервер Zabbix
+  hosts: zabbix
+  roles:
+    - role: zabbix_server
+      vars:
+        zabbix_part: server
+
+- name: Фронтенд Zabbix
+  hosts: zabbix_web
+  roles:
+    - role: zabbix_server
+      vars:
+        zabbix_part: web
+
+- name: Агенты
+  hosts: all
+  roles:
+    - zabbix_agent
+
+- name: Узлы и дашборд USE
+  hosts: bastion
+  become: false
+  roles:
+    - zabbix_setup

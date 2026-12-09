@@ -1,0 +1,48 @@
+name: "{{ inventory_hostname_short }}"
+
+filebeat.inputs:
+{% if filebeat_logs | default('nginx') == 'nginx' %}
+  - type: filestream
+    id: nginx-access
+    enabled: true
+    paths:
+      - /var/log/nginx/access.log
+    fields:
+      log_type: access
+    fields_under_root: true
+  - type: filestream
+    id: nginx-error
+    enabled: true
+    paths:
+      - /var/log/nginx/error.log
+    fields:
+      log_type: error
+    fields_under_root: true
+{% else %}
+  - type: filestream
+    id: docker-json
+    enabled: true
+    paths:
+      - /var/lib/docker/containers/*/*.log
+    parsers:
+      - ndjson:
+          keys_under_root: true
+          add_error_key: true
+    fields:
+      log_type: docker
+    fields_under_root: true
+{% endif %}
+
+processors:
+  - add_host_metadata: {}
+
+output.elasticsearch:
+  hosts: ["{{ elastic_url }}"]
+
+setup.ilm.enabled: false
+setup.template.enabled: true
+logging.to_files: true
+logging.files:
+  path: /var/log/filebeat
+  name: filebeat
+  keepfiles: 3

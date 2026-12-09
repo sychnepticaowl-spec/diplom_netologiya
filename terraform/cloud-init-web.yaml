@@ -1,0 +1,124 @@
+#cloud-config
+package_update: true
+packages:
+  - nginx
+
+write_files:
+  - path: /var/www/html/index.html
+    permissions: "0644"
+    content: |
+      <!DOCTYPE html>
+      <html lang="ru">
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Отказоустойчивый сайт</title>
+        <link rel="stylesheet" href="style.css">
+      </head>
+      <body>
+        <header>
+          <p class="mark">диплом · instance group за балансировщиком</p>
+          <h1>Один и тот же сайт в двух зонах</h1>
+          <p class="lead">Страницу отдаёт nginx с виртуальной машины группы. В группе по одной машине в зоне a и в зоне d. Какой узел ответил, видно по заголовку <code>X-Backend</code>.</p>
+        </header>
+        <main>
+          <section>
+            <h2>Что проверяет балансировщик</h2>
+            <p>Healthcheck бьёт в <code>/</code> и ждёт HTTP 200. Этот файл поэтому лежит в корне сайта.</p>
+          </section>
+          <section>
+            <h2>Куда смотреть дальше</h2>
+            <ul>
+              <li><a href="about.html">Как устроена схема</a></li>
+              <li><a href="missing-page.html">Несуществующий адрес</a> — строка попадёт в лог nginx.</li>
+            </ul>
+          </section>
+        </main>
+      </body>
+      </html>
+  - path: /var/www/html/about.html
+    permissions: "0644"
+    content: |
+      <!DOCTYPE html>
+      <html lang="ru">
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Схема</title>
+        <link rel="stylesheet" href="style.css">
+      </head>
+      <body>
+        <header>
+          <p class="mark"><a href="index.html">на главную</a></p>
+          <h1>Схема</h1>
+        </header>
+        <main>
+          <p>Пользователь попадает на Application Load Balancer. Дальше запрос уходит на одну из машин Instance Group: зона a или зона d. Метрики снимает Zabbix.</p>
+        </main>
+      </body>
+      </html>
+  - path: /var/www/html/style.css
+    permissions: "0644"
+    content: |
+      :root {
+        color-scheme: light;
+        --ink: #1c1915;
+        --muted: #5c564c;
+        --line: #e4ddd2;
+        --paper: #f7f4ef;
+        --accent: #0f6e56;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font: 18px/1.5 "Iowan Old Style", Palatino, serif;
+        color: var(--ink);
+        background: var(--paper);
+      }
+      header, main { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1.25rem; }
+      header { padding-top: 3rem; }
+      h1 { font-size: 2.4rem; line-height: 1.15; font-weight: 600; margin: 0.2rem 0 1rem; }
+      h2 { font-size: 1.25rem; margin-bottom: 0.4rem; }
+      .mark {
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        font: 0.72rem/1.4 ui-sans-serif, system-ui, sans-serif;
+        color: var(--accent);
+        margin: 0;
+      }
+      .lead { color: var(--muted); }
+      a { color: var(--accent); }
+      code { font-family: ui-monospace, monospace; font-size: 0.9em; }
+      section { border-top: 1px solid var(--line); padding-top: 1rem; margin-top: 1rem; }
+  - path: /etc/nginx/sites-available/diplom.conf
+    permissions: "0644"
+    content: |
+      server {
+          listen 80 default_server;
+          listen [::]:80 default_server;
+          server_name _;
+          root /var/www/html;
+          index index.html;
+          access_log /var/log/nginx/access.log;
+          error_log /var/log/nginx/error.log;
+          add_header X-Backend $hostname always;
+          location / {
+              try_files $uri $uri/ =404;
+          }
+      }
+      server {
+          listen 127.0.0.1:8081;
+          server_name _;
+          location /basic_status {
+              stub_status;
+              access_log off;
+              allow 127.0.0.1;
+              deny all;
+          }
+      }
+
+runcmd:
+  - rm -f /etc/nginx/sites-enabled/default
+  - ln -sfn /etc/nginx/sites-available/diplom.conf /etc/nginx/sites-enabled/diplom.conf
+  - systemctl enable nginx
+  - systemctl restart nginx

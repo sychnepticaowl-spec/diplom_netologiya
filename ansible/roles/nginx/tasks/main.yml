@@ -1,0 +1,49 @@
+- name: Пакет nginx
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+
+- name: Каталог сайта
+  ansible.builtin.file:
+    path: /var/www/html
+    state: directory
+    owner: www-data
+    group: www-data
+    mode: "0755"
+
+- name: Статика
+  ansible.builtin.copy:
+    src: "{{ site_dir }}/"
+    dest: /var/www/html/
+    owner: www-data
+    group: www-data
+    mode: "0644"
+
+- name: Конфиг сайта
+  ansible.builtin.template:
+    src: diplom.conf.j2
+    dest: /etc/nginx/sites-available/diplom.conf
+    mode: "0644"
+  notify: restart nginx
+
+- name: Включить сайт
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/diplom.conf
+    dest: /etc/nginx/sites-enabled/diplom.conf
+    state: link
+  notify: restart nginx
+
+- name: Убрать дефолтный сайт
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: restart nginx
+
+- name: Применить конфиг до старта
+  ansible.builtin.meta: flush_handlers
+
+- name: nginx запущен
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true

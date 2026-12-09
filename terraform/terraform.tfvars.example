@@ -1,0 +1,9 @@
+# Скопируй в terraform.tfvars. Этот файл в git не попадает.
+# ssh_public_key — содержимое ~/.ssh/id_ed25519.pub, одна строка.
+ssh_public_key = "ssh-ed25519 AAAA... comment"
+
+# Свой адрес и адрес руководителя. Узнать свой: curl -s ifconfig.me
+allowed_ssh_cidrs = ["203.0.113.10/32"]
+
+# На время отладки true. Перед проверкой руководителем — false.
+preemptible = true

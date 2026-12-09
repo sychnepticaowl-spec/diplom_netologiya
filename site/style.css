@@ -1,0 +1,57 @@
+:root {
+  color-scheme: light;
+  --ink: #1c1915;
+  --muted: #5c564c;
+  --line: #e4ddd2;
+  --paper: #f7f4ef;
+  --accent: #0f6e56;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font: 18px/1.5 "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+header, main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem;
+}
+
+header { padding-top: 3rem; }
+
+h1 {
+  font-size: 2.4rem;
+  line-height: 1.15;
+  font-weight: 600;
+  margin: 0.2rem 0 1rem;
+}
+
+h2 { font-size: 1.25rem; margin-bottom: 0.4rem; }
+
+.mark {
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font: 0.72rem/1.4 ui-sans-serif, system-ui, sans-serif;
+  color: var(--accent);
+  margin: 0;
+}
+
+.lead { color: var(--muted); }
+
+a { color: var(--accent); }
+
+code {
+  font-family: ui-monospace, "Cascadia Code", monospace;
+  font-size: 0.9em;
+}
+
+section {
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+  margin-top: 1rem;
+}

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Отказоустойчивый сайт</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <p class="mark">диплом · два веб-сервера за балансировщиком</p>
+    <h1>Один и тот же сайт в двух зонах</h1>
+    <p class="lead">Страница отдаётся nginx с web-a или web-b. Содержимое одинаковое. Какой узел ответил, видно по заголовку <code>X-Backend</code> и в access.log.</p>
+  </header>
+  <main>
+    <section>
+      <h2>Что проверяет балансировщик</h2>
+      <p>Healthcheck бьёт в <code>/</code> и ждёт HTTP 200. Этот файл поэтому лежит в корне сайта.</p>
+    </section>
+    <section>
+      <h2>Куда смотреть дальше</h2>
+      <ul>
+        <li><a href="about.html">Как устроена схема</a></li>
+        <li><a href="missing-page.html">Несуществующий адрес</a> — строка попадёт в лог и в Kibana</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

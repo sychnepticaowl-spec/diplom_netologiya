@@ -1,0 +1,31 @@
+- name: Убрать репозиторий Elastic
+  ansible.builtin.file:
+    path: /etc/apt/sources.list.d/elastic-8.x.list
+    state: absent
+
+- name: Пакет Filebeat на диск
+  ansible.builtin.copy:
+    src: filebeat.deb
+    dest: /tmp/filebeat.deb
+    mode: "0644"
+
+- name: Поставить Filebeat
+  ansible.builtin.apt:
+    deb: /tmp/filebeat.deb
+  register: filebeat_deb
+  retries: 8
+  delay: 15
+  until: filebeat_deb is succeeded
+
+- name: Конфиг Filebeat
+  ansible.builtin.template:
+    src: filebeat.yml.j2
+    dest: /etc/filebeat/filebeat.yml
+    mode: "0600"
+  notify: restart filebeat
+
+- name: Filebeat запущен
+  ansible.builtin.service:
+    name: filebeat
+    state: started
+    enabled: true

@@ -1,0 +1,5 @@
+---
+- name: Агент на сервере Zabbix
+  hosts: zabbix
+  roles:
+    - zabbix_agent

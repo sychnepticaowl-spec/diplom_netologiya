@@ -1,0 +1,11 @@
+PidFile=/run/zabbix/zabbix_agent2.pid
+LogFile=/var/log/zabbix/zabbix_agent2.log
+LogFileSize=10
+Server=127.0.0.1
+ServerActive={{ zabbix_server }}:10051
+Hostname={{ inventory_hostname_short }}
+Include=/etc/zabbix/zabbix_agent2.d/*.conf
+Timeout=10
+RefreshActiveChecks=10
+UnsafeUserParameters=1
+ControlSocket=/run/zabbix/agent.sock

@@ -1,0 +1,55 @@
+- name: Базовые пакеты
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - gnupg
+      - python3
+      - openssl
+    state: present
+    update_cache: true
+
+- name: Имя машины совпадает с внутренним DNS
+  ansible.builtin.hostname:
+    name: "{{ inventory_hostname_short }}"
+
+- name: Файл подкачки
+  ansible.builtin.command: fallocate -l 512M /swapfile
+  args:
+    creates: /swapfile
+
+- name: Права на файл подкачки
+  ansible.builtin.file:
+    path: /swapfile
+    mode: "0600"
+
+- name: Подкачка уже включена
+  ansible.builtin.command: grep -q '^/swapfile' /proc/swaps
+  register: swap_active
+  changed_when: false
+  failed_when: false
+
+- name: Разметить подкачку
+  ansible.builtin.command: mkswap /swapfile
+  when: swap_active.rc != 0
+
+- name: Включить подкачку
+  ansible.builtin.command: swapon /swapfile
+  when: swap_active.rc != 0
+
+- name: Подкачка после перезагрузки
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    line: "/swapfile none swap sw 0 0"
+    state: present
+
+- name: Не обновлять пакеты в фоне на доле ядра 20%
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: false
+    state: stopped
+  loop:
+    - unattended-upgrades.service
+    - apt-daily.timer
+    - apt-daily-upgrade.timer
+  failed_when: false

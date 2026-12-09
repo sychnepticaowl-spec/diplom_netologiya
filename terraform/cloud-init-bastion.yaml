@@ -1,0 +1,9 @@
+#cloud-config
+write_files:
+  - path: /etc/ssh/sshd_config.d/99-alt-port.conf
+    permissions: "0644"
+    content: |
+      Port 22
+      Port 443
+runcmd:
+  - systemctl restart ssh

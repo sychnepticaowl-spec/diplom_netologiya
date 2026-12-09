@@ -1,0 +1,116 @@
+- name: Docker
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - docker-compose-v2
+    state: present
+
+- name: Docker запущен
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Каталог Zabbix
+  ansible.builtin.file:
+    path: /etc/zabbix-diplom
+    state: directory
+    mode: "0700"
+
+- name: Параметры базы
+  ansible.builtin.set_fact:
+    zabbix_db_host: "{{ lookup('env', 'ZABBIX_DB_HOST') if lookup('env', 'ZABBIX_DB_HOST') | length > 0 else 'postgres' }}"
+    zabbix_db_password_from_env: "{{ lookup('env', 'ZABBIX_DB_PASSWORD') }}"
+  no_log: true
+
+- name: Пароль базы из окружения
+  ansible.builtin.copy:
+    dest: /etc/zabbix-diplom/db_password
+    mode: "0600"
+    content: "{{ zabbix_db_password_from_env }}"
+  when: zabbix_db_password_from_env | length > 0
+  no_log: true
+
+- name: Пароль базы, один раз
+  ansible.builtin.shell: |
+    set -euo pipefail
+    umask 077
+    openssl rand -base64 24 | tr -d '\n' > /etc/zabbix-diplom/db_password
+  args:
+    executable: /bin/bash
+    creates: /etc/zabbix-diplom/db_password
+  when: zabbix_part == 'server' and zabbix_db_password_from_env | length == 0
+
+- name: Прочитать пароль базы
+  ansible.builtin.slurp:
+    src: /etc/zabbix-diplom/db_password
+  register: zabbix_db_password_file
+  when: zabbix_part == 'server' and zabbix_db_password_from_env | length == 0
+  no_log: true
+
+- name: Пароль с сервера Zabbix
+  ansible.builtin.slurp:
+    src: /etc/zabbix-diplom/db_password
+  delegate_to: zabbix.ru-central1.internal
+  register: zabbix_db_password_remote
+  when: zabbix_part == 'web' and zabbix_db_password_from_env | length == 0
+  no_log: true
+
+- name: Собрать пароль базы
+  ansible.builtin.set_fact:
+    zabbix_db_password: "{{ zabbix_db_password_from_env }}"
+  when: zabbix_db_password_from_env | length > 0
+  no_log: true
+
+- name: Собрать пароль базы с диска сервера
+  ansible.builtin.set_fact:
+    zabbix_db_password: "{{ zabbix_db_password_file.content | b64decode }}"
+  when: zabbix_part == 'server' and zabbix_db_password_from_env | length == 0
+  no_log: true
+
+- name: Собрать пароль базы для фронтенда
+  ansible.builtin.set_fact:
+    zabbix_db_password: "{{ zabbix_db_password_remote.content | b64decode }}"
+  when: zabbix_part == 'web' and zabbix_db_password_from_env | length == 0
+  no_log: true
+
+- name: Compose-файл
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: /etc/zabbix-diplom/docker-compose.yml
+    mode: "0600"
+  no_log: true
+
+- name: Поднять Zabbix
+  ansible.builtin.shell: |
+    set -euo pipefail
+    if [ "{{ zabbix_part }}" = "server" ]; then
+      img=zabbix/zabbix-server-pgsql:ubuntu-7.0-latest
+    else
+      img=zabbix/zabbix-web-nginx-pgsql:ubuntu-7.0-latest
+    fi
+    if ! docker image inspect "$img" >/dev/null 2>&1; then
+      docker pull "mirror.gcr.io/${img}"
+      docker tag "mirror.gcr.io/${img}" "$img"
+    fi
+    docker compose up -d --pull never --remove-orphans
+  args:
+    executable: /bin/bash
+    chdir: /etc/zabbix-diplom
+
+- name: Дождаться API
+  ansible.builtin.uri:
+    url: http://127.0.0.1/api_jsonrpc.php
+    method: POST
+    body_format: json
+    body:
+      jsonrpc: "2.0"
+      method: apiinfo.version
+      params: {}
+      id: 1
+    status_code: 200
+  register: zabbix_api
+  retries: 40
+  delay: 10
+  until: zabbix_api.status | default(0) == 200
+  when: zabbix_part == 'web'

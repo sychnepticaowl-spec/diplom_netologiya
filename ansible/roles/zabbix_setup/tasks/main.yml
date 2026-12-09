@@ -1,0 +1,27 @@
+- name: Пароль интерфейса задан
+  ansible.builtin.assert:
+    that:
+      - zabbix_admin_password | length > 8
+    fail_msg: "Экспортируй ZABBIX_ADMIN_PASSWORD длиннее 8 символов. В git его не клади."
+
+- name: Скрипт настройки
+  ansible.builtin.copy:
+    src: configure.py
+    dest: /home/ubuntu/configure-zabbix.py
+    mode: "0755"
+
+- name: Узлы, триггеры и дашборд
+  ansible.builtin.command: /home/ubuntu/configure-zabbix.py
+  environment:
+    ZABBIX_ADMIN_PASSWORD: "{{ zabbix_admin_password }}"
+    ZABBIX_API_URL: "http://zabbix-web.ru-central1.internal/api_jsonrpc.php"
+    ZABBIX_WEB_HOSTS: "{{ groups['web'] | map('regex_replace', '\\..*', '') | join(',') }}"
+  register: zabbix_configured
+  changed_when: true
+  retries: 6
+  delay: 20
+  until: zabbix_configured.rc == 0
+
+- name: Что настроил скрипт
+  ansible.builtin.debug:
+    msg: "{{ zabbix_configured.stdout_lines }}"

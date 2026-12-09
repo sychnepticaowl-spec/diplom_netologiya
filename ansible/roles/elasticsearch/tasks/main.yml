@@ -1,0 +1,51 @@
+- name: Docker
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - docker-compose-v2
+    state: present
+
+- name: Docker запущен
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: vm.max_map_count для Elasticsearch
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/99-elasticsearch.conf
+    mode: "0644"
+    content: "vm.max_map_count=262144\n"
+
+- name: Применить sysctl
+  ansible.builtin.command: sysctl -w vm.max_map_count=262144
+  changed_when: false
+
+- name: Каталог Elasticsearch
+  ansible.builtin.file:
+    path: /etc/elasticsearch-diplom
+    state: directory
+    mode: "0755"
+
+- name: Compose-файл
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: /etc/elasticsearch-diplom/docker-compose.yml
+    mode: "0644"
+
+- name: Поднять Elasticsearch
+  ansible.builtin.shell: |
+    set -euo pipefail
+    docker compose up -d
+  args:
+    executable: /bin/bash
+    chdir: /etc/elasticsearch-diplom
+
+- name: Дождаться ответа :9200
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9200
+    status_code: 200
+  register: es_health
+  retries: 30
+  delay: 10
+  until: es_health.status | default(0) == 200

@@ -1,0 +1,8 @@
+UserParameter=diplom.disk.await,/usr/local/bin/use-metrics await
+UserParameter=diplom.disk.queue,/usr/local/bin/use-metrics queue
+UserParameter=diplom.disk.errors,/usr/local/bin/use-metrics errors
+UserParameter=diplom.kernel.oom,/usr/local/bin/use-metrics oom
+{% if inventory_hostname in groups['web'] %}
+UserParameter=diplom.nginx.active,/usr/local/bin/nginx-stub active
+UserParameter=diplom.nginx.requests,/usr/local/bin/nginx-stub requests
+{% endif %}

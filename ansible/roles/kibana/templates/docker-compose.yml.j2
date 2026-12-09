@@ -1,0 +1,12 @@
+services:
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.17.4
+    container_name: kibana
+    environment:
+      ELASTICSEARCH_HOSTS: "{{ elastic_url }}"
+      XPACK_SECURITY_ENABLED: "false"
+      XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY: "diplom-lab-key-32-characters-012"
+      SERVER_HOST: "0.0.0.0"
+    ports:
+      - "5601:5601"
+    restart: unless-stopped
